@@ -21,7 +21,6 @@ struct PrintMacApp: App {
 }
 
 @Observable final class Model {
-    var image: NSImage?
     var useMockup = true
     var c1 = Color(red: 0.36, green: 0.27, blue: 0.95)
     var c2 = Color(red: 0.95, green: 0.35, blue: 0.60)
@@ -35,8 +34,26 @@ struct PrintMacApp: App {
     var lightIntensity = 0.45
     var lightSize = 0.6
 
+    var shotZoom = 1.0
+    var shotOffset = CGSize.zero
+    var dragBase: CGSize?
+
+    var image: NSImage? { didSet { shotZoom = 1; shotOffset = .zero } }
+
     func load(_ url: URL) { image = NSImage(contentsOf: url) }
+
+    /// Mantém o print cobrindo a tela do mockup (sem faixas pretas).
+    func clampOffset() {
+        let ratio = image.map { $0.size.width / max($0.size.height, 1) } ?? 1
+        let fillW = max(screenW, screenH * ratio) * shotZoom
+        let fillH = max(screenH, screenW / ratio) * shotZoom
+        let mx = (fillW - screenW) / 2, my = (fillH - screenH) / 2
+        shotOffset = CGSize(width: min(max(shotOffset.width, -mx), mx),
+                            height: min(max(shotOffset.height, -my), my))
+    }
 }
+
+let screenW = 1436.0, screenH = 886.0
 
 let canvasW = 1920.0, canvasH = 1200.0
 
@@ -76,6 +93,8 @@ struct SceneView: View {
     @ViewBuilder private var shot: some View {
         if let img = m.image {
             Image(nsImage: img).resizable().scaledToFill()
+                .scaleEffect(m.useMockup ? m.shotZoom : 1)
+                .offset(m.useMockup ? m.shotOffset : .zero)
         } else {
             ZStack { Color(white: 0.12); Text("Arraste uma imagem aqui").font(.system(size: 28)).foregroundStyle(.white.opacity(0.5)) }
         }
@@ -83,7 +102,7 @@ struct SceneView: View {
 
     private var laptop: some View {
         ZStack(alignment: .topLeading) {
-            shot.frame(width: 1436, height: 886).clipped().offset(x: 242, y: 97)
+            shot.frame(width: screenW, height: screenH).clipped().offset(x: 242, y: 97)
             Image(nsImage: mockupImage).resizable().frame(width: canvasW, height: canvasH)
         }
         .frame(width: canvasW, height: canvasH)
@@ -102,6 +121,7 @@ struct SceneView: View {
 
 struct Preview: View {
     let m: Model
+    @State private var size = CGSize(width: canvasW, height: canvasH)
     var body: some View {
         GeometryReader { g in
             let s = min(g.size.width / canvasW, g.size.height / canvasH)
@@ -109,8 +129,19 @@ struct Preview: View {
                 .scaleEffect(s)
                 .frame(width: canvasW * s, height: canvasH * s)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onChange(of: g.size, initial: true) { _, n in size = n }
         }
         .padding(20)
+        .gesture(DragGesture().onChanged { v in
+            guard m.useMockup, m.image != nil else { return }
+            // translation está em pontos da preview; converte para pontos do canvas
+            let k = min(size.width / canvasW, size.height / canvasH) * m.scale
+            let base = m.dragBase ?? m.shotOffset
+            m.dragBase = base
+            m.shotOffset = CGSize(width: base.width + v.translation.width / k,
+                                  height: base.height + v.translation.height / k)
+            m.clampOffset()
+        }.onEnded { _ in m.dragBase = nil })
         .dropDestination(for: URL.self) { urls, _ in
             guard let u = urls.first else { return false }
             m.load(u); return true
@@ -131,6 +162,12 @@ struct Controls: View {
                     Text("MacBook").tag(true); Text("Simples").tag(false)
                 }.pickerStyle(.segmented)
                 slider("Zoom", $m.scale, 0.4...1.1)
+                if m.useMockup {
+                    slider("Zoom do print", $m.shotZoom, 1...3)
+                        .onChange(of: m.shotZoom) { m.clampOffset() }
+                    Button("Centralizar print") { m.shotZoom = 1; m.shotOffset = .zero }
+                        .disabled(m.image == nil)
+                }
                 if !m.useMockup { slider("Bordas", $m.radius, 0...120); slider("Sombra", $m.shadow, 0...1) }
             }
             Section("Fundo") {
