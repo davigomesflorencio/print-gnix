@@ -23,6 +23,8 @@ struct PrintMacApp: App {
 @Observable final class Model {
     var useMockup = true
     var wallpaper = false // MacBook: print como janela sobre o papel de parede
+    var bgImage: NSImage?
+    var bgBlur = 0.0
     var c1 = Color(red: 0.36, green: 0.27, blue: 0.95)
     var c2 = Color(red: 0.95, green: 0.35, blue: 0.60)
     var angle = 45.0
@@ -77,9 +79,16 @@ struct SceneView: View {
     var body: some View {
         ZStack {
             let r = m.angle * .pi / 180
-            LinearGradient(colors: [m.c1, m.c2],
-                           startPoint: UnitPoint(x: 0.5 - cos(r) / 2, y: 0.5 - sin(r) / 2),
-                           endPoint: UnitPoint(x: 0.5 + cos(r) / 2, y: 0.5 + sin(r) / 2))
+            if let bg = m.bgImage {
+                // scale 1.1 esconde a borda clara que o blur deixa nas pontas
+                Image(nsImage: bg).resizable().scaledToFill()
+                    .frame(width: canvasW, height: canvasH).clipped()
+                    .scaleEffect(1.1).blur(radius: m.bgBlur)
+            } else {
+                LinearGradient(colors: [m.c1, m.c2],
+                               startPoint: UnitPoint(x: 0.5 - cos(r) / 2, y: 0.5 - sin(r) / 2),
+                               endPoint: UnitPoint(x: 0.5 + cos(r) / 2, y: 0.5 + sin(r) / 2))
+            }
             if m.useMockup { laptop.scaleEffect(m.scale) } else { flat.scaleEffect(m.scale) }
             if m.lightOn {
                 RadialGradient(colors: [.white.opacity(m.lightIntensity), .clear],
@@ -191,6 +200,11 @@ struct Controls: View {
                 if !m.useMockup { slider("Bordas", $m.radius, 0...120); slider("Sombra", $m.shadow, 0...1) }
             }
             Section("Fundo") {
+                Button("Imagem de fundo…") { pickBackground() }
+                if m.bgImage != nil {
+                    slider("Desfoque", $m.bgBlur, 0...80)
+                    Button("Remover imagem de fundo") { m.bgImage = nil }
+                }
                 ColorPicker("Cor 1", selection: $m.c1)
                 ColorPicker("Cor 2", selection: $m.c2)
                 slider("Ângulo", $m.angle, 0...360)
@@ -235,6 +249,12 @@ struct Controls: View {
         let p = NSOpenPanel()
         p.allowedContentTypes = [.image]
         if p.runModal() == .OK, let u = p.url { m.load(u) }
+    }
+
+    private func pickBackground() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.image]
+        if p.runModal() == .OK, let u = p.url { m.bgImage = NSImage(contentsOf: u) }
     }
 
     @MainActor private func render() -> NSImage? {
