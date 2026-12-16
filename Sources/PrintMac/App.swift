@@ -22,6 +22,7 @@ struct PrintMacApp: App {
 
 @Observable final class Model {
     var useMockup = true
+    var wallpaper = false // MacBook: print como janela sobre o papel de parede
     var bgImage: NSImage?
     var bgBlur = 0.0
     var c1 = Color(red: 0.36, green: 0.27, blue: 0.95)
@@ -59,17 +60,18 @@ let screenW = 1436.0, screenH = 886.0
 
 let canvasW = 1920.0, canvasH = 1200.0
 
-// Tela do mockup (medida no PNG 3840x2400, em pontos de 1920x1200, +1pt de sobra sob a moldura).
-let mockupImage: NSImage = {
+func resourceImage(_ name: String) -> NSImage {
     #if SWIFT_PACKAGE
     let bundle = Bundle.module
     #else
     let bundle = Bundle.main
     #endif
-    guard let url = bundle.url(forResource: "mockup", withExtension: "png"),
-          let img = NSImage(contentsOf: url) else { fatalError("mockup.png ausente") }
+    guard let url = bundle.url(forResource: name, withExtension: "png"),
+          let img = NSImage(contentsOf: url) else { fatalError("\(name).png ausente") }
     return img
-}()
+}
+let mockupImage = resourceImage("mockup")
+let wallpaperImage = resourceImage("wallpaper") // tela do mockup_notebook_4k.png
 
 struct SceneView: View {
     let m: Model
@@ -102,8 +104,8 @@ struct SceneView: View {
     @ViewBuilder private var shot: some View {
         if let img = m.image {
             Image(nsImage: img).resizable().scaledToFill()
-                .scaleEffect(m.useMockup ? m.shotZoom : 1)
-                .offset(m.useMockup ? m.shotOffset : .zero)
+                .scaleEffect(m.useMockup && !m.wallpaper ? m.shotZoom : 1)
+                .offset(m.useMockup && !m.wallpaper ? m.shotOffset : .zero)
         } else {
             ZStack { Color(white: 0.12); Text("Arraste uma imagem aqui").font(.system(size: 28)).foregroundStyle(.white.opacity(0.5)) }
         }
@@ -111,17 +113,34 @@ struct SceneView: View {
 
     private var laptop: some View {
         ZStack(alignment: .topLeading) {
-            shot.frame(width: screenW, height: screenH).clipped().offset(x: 242, y: 97)
+            Group {
+                if m.wallpaper {
+                    ZStack {
+                        Image(nsImage: wallpaperImage).resizable().scaledToFill()
+                        shot.frame(width: fit(screenW * 0.78, screenH * 0.78).width,
+                                   height: fit(screenW * 0.78, screenH * 0.78).height)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.white.opacity(0.18), lineWidth: 1))
+                            .shadow(color: .black.opacity(0.55), radius: 40, y: 20)
+                    }
+                } else { shot }
+            }
+            .frame(width: screenW, height: screenH).clipped().offset(x: 242, y: 97)
             Image(nsImage: mockupImage).resizable().frame(width: canvasW, height: canvasH)
         }
         .frame(width: canvasW, height: canvasH)
     }
 
-    private var flat: some View {
+    /// Maior tamanho com a proporção do print que cabe em w x h.
+    private func fit(_ w: Double, _ h: Double) -> CGSize {
         let ratio = m.image.map { $0.size.width / max($0.size.height, 1) } ?? 1.6
-        return shot
-            .frame(width: ratio >= canvasW / canvasH ? canvasW * 0.8 : canvasH * 0.8 * ratio,
-                   height: ratio >= canvasW / canvasH ? canvasW * 0.8 / ratio : canvasH * 0.8)
+        return ratio >= w / h ? CGSize(width: w, height: w / ratio) : CGSize(width: h * ratio, height: h)
+    }
+
+    private var flat: some View {
+        shot
+            .frame(width: fit(canvasW * 0.8, canvasH * 0.8).width,
+                   height: fit(canvasW * 0.8, canvasH * 0.8).height)
             .clipShape(RoundedRectangle(cornerRadius: m.radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: m.radius, style: .continuous).stroke(.white.opacity(0.25), lineWidth: 1.5))
             .shadow(color: .black.opacity(m.shadow), radius: 60, y: 30)
@@ -142,7 +161,7 @@ struct Preview: View {
         }
         .padding(20)
         .gesture(DragGesture().onChanged { v in
-            guard m.useMockup, m.image != nil else { return }
+            guard m.useMockup, !m.wallpaper, m.image != nil else { return }
             // translation está em pontos da preview; converte para pontos do canvas
             let k = min(size.width / canvasW, size.height / canvasH) * m.scale
             let base = m.dragBase ?? m.shotOffset
@@ -171,7 +190,8 @@ struct Controls: View {
                     Text("MacBook").tag(true); Text("Simples").tag(false)
                 }.pickerStyle(.segmented)
                 slider("Zoom", $m.scale, 0.4...1.1)
-                if m.useMockup {
+                if m.useMockup { Toggle("Janela no papel de parede", isOn: $m.wallpaper) }
+                if m.useMockup && !m.wallpaper {
                     slider("Zoom do print", $m.shotZoom, 1...3)
                         .onChange(of: m.shotZoom) { m.clampOffset() }
                     Button("Centralizar print") { m.shotZoom = 1; m.shotOffset = .zero }
