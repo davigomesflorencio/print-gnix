@@ -1,0 +1,6 @@
+.build/
+build/
+PrintMac.app/
+*.dmg
+.DS_Store
+xcuserdata/

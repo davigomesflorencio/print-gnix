@@ -1,0 +1,22 @@
+name: PrintMac
+options:
+  deploymentTarget:
+    macOS: "14.0"
+targets:
+  PrintMac:
+    type: application
+    platform: macOS
+    sources: [Sources/PrintMac]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.gnix.print
+        PRODUCT_NAME: Print GNIX
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Print GNIX
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.graphics-design
+        CODE_SIGN_ENTITLEMENTS: PrintMac.entitlements
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 64PB76X7DX
+        ENABLE_HARDENED_RUNTIME: YES
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
