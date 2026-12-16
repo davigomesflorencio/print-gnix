@@ -1,3 +1,5 @@
+![Print GNIX](docs/banner.png)
+
 # Print GNIX
 
 App para macOS que cria screenshots bonitos: coloca a imagem num mockup de MacBook (ou numa moldura simples) com fundo em gradiente, bordas arredondadas, sombra e luz. Exporta PNG 3840×2400 ou copia para a área de transferência.
@@ -6,6 +8,15 @@ App para macOS que cria screenshots bonitos: coloca a imagem num mockup de MacBo
 - Imagem: escolher do Mac, escolher do Fotos ou arrastar um arquivo para a janela.
 - Moldura: **MacBook** (usa `Resources/mockup.png`) ou **Simples**.
 - Fundo: duas cores, ângulo e presets. Luz: intensidade, tamanho e posição.
+
+## Exemplos
+Gerados pelo próprio app a partir de uma imagem de exemplo.
+
+| MacBook | Janela no papel de parede |
+|---|---|
+| ![MacBook](docs/prints/macbook.png) | ![Papel de parede](docs/prints/papel-de-parede.png) |
+| **Moldura simples** | **Imagem de fundo com desfoque** |
+| ![Simples](docs/prints/simples.png) | ![Fundo com imagem](docs/prints/fundo-imagem.png) |
 
 ## Requisitos
 macOS 14+, Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
